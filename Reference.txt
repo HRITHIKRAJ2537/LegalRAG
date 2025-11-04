@@ -1,0 +1,15 @@
+python .\CLERC\retrieval\src\pipeline.py build_qrels Indian/archive/processed_output/queries-direct.tsv --mapping_path Indian/archive/processed_output/pid2did.tsv --n 41   
+
+
+ python .\CLERC\retrieval\src\pipeline.py process_raw "Indian/archive/processed_batches/rich_batch_1.jsonl.xz" --save_dir "Indian/archive/processed_output" --majority_only  
+
+python .\CLERC\retrieval\src\pipeline.py build_collections Indian/archive/processed_output/collection.majority_only=True.tsv --save_path Indian/archive/processed_output/passages.jsonl
+
+
+python .\CLERC\retrieval\src\pipeline.py build_queries "Indian/archive/processed_output/collection.majority_only=True.tsv" --cites_path "Indian/archive/processed_output/cites2did.pkl" --save_path "Indian/archive/processed_output/queries-direct.tsv" --n 100 --window_size 150
+
+
+ python .\CLERC\retrieval\src\pipeline.py build_queries "Indian/archive/processed_output/collection.majority_only=True.tsv" --cites_path "Indian/archive/processed_output/cites2did.pkl" --save_path "Indian/archive/processed_output/queries-direct.tsv" --window_size 400
+
+
+ngrok http --domain=unsupernaturally-metaphrastic-tijuana.ngrok-free.dev 8000

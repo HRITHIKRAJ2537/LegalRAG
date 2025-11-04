@@ -1,0 +1,104 @@
+python build.py \
+  --emb-glob "passage_embeds*.npy" \
+  --ids-glob  "passage_ids*.npy" \
+  --index-dir index2 \
+  --train-size 800000 \
+  --nlist 16384 \
+  --M 96 \
+  --nbits 8 \
+  --opq --opqM 96 \
+  --chunk 250000 \
+  --threads 12 \
+  --normalize
+
+python Inference.py \
+  --index index/ivfpq_full.faiss \
+  --model "jhu-clsp/LegalBERT-DPR-CLERC-ft" \
+  --query "passion, dishonest or vindictive motives are readily attributed to legislative conduct and are readily believed. Courts are not the place for such controversies. Self-discipline and the voters must be the ultimate reliance for discouraging or correcting such abuses. Id. at 378, 71 S.Ct. 783 (footnote omitted). For their legislative decisions, legislators are answerable to the citizenry — not to a court of law. The specters of impeachment, recall, lost elections, and criminal prosecution for bribery and other crimes are enough checks against a legislator’s malfeasance. As a matter of sound public policy, we must not and should not add personal financial liability to that list. IV QUALIFIED IMMUNITY In § 1983 actions, the doctrine of qualified immunity protects city officials from personal liability in their individual capacities for their official conduct so long as that conduct is objectively reasonable and does not violate clearly-established federal rights. REDACTED Qualified immunity is necessary to “ REDACTED ” and to avoid “dampen[ing] the ardour of all but the most resolute, or the most irresponsible.” Richardson v. McKnight, 521 U.S. 399, 408, 117 S.Ct. 2100, 138 L.Ed.2d 540 (1997) (citation and internal quotation marks omitted). True to these purposes, the qualified immunity standard “ ‘gives ample room for mistaken judgments’ by protecting ‘all but the plainly incompetent or those who knowingly violate the law.’ ” Hunter v. Bryant, 502 U.S. 224, 229, 112 S.Ct. 534, 116 L.Ed.2d 589 (1991) (quoting Malley v. Briggs, 475 U.S. 335, 341, 343, 106 S.Ct. 1092, 89 L.Ed.2d 271 (1986)). “Moreover, because ‘[t]he entitlement is an immunity from suit rather than a mere defense to liability,’ we repeatedly have stressed the importance of resolving immunity" \
+  --topk 20 \
+  --nprobe 256 \
+  --normalize
+
+
+python evaluate.py \
+  --index index1/ivfpq_full.faiss \
+  --queries test.single-removed.direct.tsv \
+  --qrels qrels-doc.test.direct.tsv \
+  --pid2did mapping.pid2did.tsv \
+  --model jhu-clsp/LegalBERT-DPR-CLERC-ft \
+  --topk 1000 \
+  --nprobe 1024 \
+  --normalize
+
+python main.py \
+  --emb-glob "passage_embeds*.npy" \
+  --ids-glob "passage_ids*.npy" \
+  --index-dir index1 \
+  --train-size 1000000 \
+  --nlist 24576 \
+  --M 96 \
+  --nbits 8 \
+  --opq --opqM 96 \
+  --chunk 250000 \
+  --threads 12 \
+  --normalize
+
+
+python add.py \
+  --emb-glob "passage_embeds*.npy" \
+  --ids-glob "passage_ids*.npy" \
+  --trained-index index1/ivfpq_trained.faiss \
+  --out-index index1/ivfpq_full.faiss \
+  --normalize
+
+
+python -m pyserini.encode \
+  input   --corpus BM25/clercl_json/clercl_corpus.jsonl \
+          --fields text \
+          --shard-id 0 --shard-num 20 \
+  output  --embeddings corpus_emb_shard0 \
+          --to-faiss \
+  encoder --encoder jhu-clsp/LegalBERT-DPR-CLERC-ft \
+          --fields text \
+          --batch 32 \
+          --device cpu
+
+
+
+
+
+python Fusion.py `
+  --index index/index/ivfpq_full.faiss `
+  --queries queries/test.single-removed.direct.tsv `
+  --qrels qrles/qrels-doc.test.direct.tsv `
+  --pid2did collection/mapping.pid2did.tsv `
+  --bm25_trec runs/bm25_full.did.trec `
+  --fusion_method linear `
+  --alpha 0.6 `
+  --topk 1000 `
+  --Output_trec runs/fused_results.trec
+
+
+
+python LegalBert/Inference.py `
+  --index LegalBert/index/index/ivfpq_full.faiss `
+  --model "jhu-clsp/LegalBERT-DPR-CLERC-ft" `
+  --query input/1.tsv `
+  --topk 20 `
+  --nprobe 256 `
+  --normalize
+
+
+# Linear combination (default)
+python Fusion.py Output/Enriched/bm25_enriched_00.jsonl Output/Enriched/legalbert_enriched_00.jsonl Output/Fusion/fused_results.jsonl
+
+# With custom alpha (0.7 weight for BM25, 0.3 for BERT)
+python fusion_script.py bm25_results.jsonl bert_results.jsonl fused_results.jsonl --alpha 0.7
+
+# Using Reciprocal Rank Fusion
+python fusion_script.py bm25_results.jsonl bert_results.jsonl fused_results.jsonl --fusion_method rrf
+
+# Custom top-k results
+python fusion_script.py bm25_results.jsonl bert_results.jsonl fused_results.jsonl --top_k 30
+
+

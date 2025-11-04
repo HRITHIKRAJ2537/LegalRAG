@@ -1,0 +1,28 @@
+# Python caches
+__pycache__/
+*.pyc
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Large data / outputs / indexes
+data/
+output/
+indexes/
+collection/*.tsv
+collection/*.gz
+*.duckdb
+*.jsonl
+*.tsv
+*.pdf
+*.jpg
+*.zip
+LegalBert/index/index/*.faiss
+
+# VSCode / temporary
+.vscode/
+.virtual_documents/
+
+# Indian archive outputs
+Indian/archive/processed_output/
+Indian/archive/*.zip
